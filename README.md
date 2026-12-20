@@ -80,7 +80,12 @@ If no label column exists, infer the label from the filename
 
 Merge all files into:
 
-data/processed/merged_attacks.csv
+`data/processed/merged_attacks.csv`
+
+The builder accepts UTF-8 (including a BOM) and falls back to Latin-1. It strips surrounding header whitespace and stops on ambiguous or missing label values. The previous merge is replaced only after the new CSV is written successfully.
+
+The default command reuses an existing merge. After changing raw inputs, refresh it with `python scripts/build_dataset.py --force` before training again.
+
 ## Important Notes
 
 For correct multi-class detection:
@@ -120,7 +125,15 @@ results/splunk_model_predictions.csv
 
 results/splunk_model_summary.csv
 
-These files can be directly ingested into Splunk dashboards for monitoring and performance analysis.
+The prediction CSV includes `sample_id`, the zero-based row position in this merged dataset. If available, `event_time` comes from `Frame Time (Epoch)`, `_time` or `Frame Time`, in that order. Timestamps are excluded from model features. Retrain and rescore older models if they used `_time`.
+
+### Paired model comparison
+
+Run `python scripts/McNemar_Test.py` after scoring. It compares CNN and random forest predictions from one export by sample ID. Missing, duplicate or mismatched IDs and inconsistent true labels stop the comparison. Regenerate older prediction CSVs that lack sample IDs. IDs apply only within a single dataset and export.
+
+### Offline checks
+
+Run `python -m unittest discover -s scripts -p "test_*.py"` to check merging and paired predictions with temporary data.
 
 # Evaluation Strategy
 ## Group-Based Train/Test Split

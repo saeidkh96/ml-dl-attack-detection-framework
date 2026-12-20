@@ -26,6 +26,7 @@ from tensorflow.keras import layers, models
 
 from config import (
     MERGED_FILE,
+    EXCLUDED_FEATURES,
     RESULTS_DIR,
     DL_PREPROC_PATH,
     LSTM_PATH,
@@ -99,14 +100,7 @@ print("[INFO] Label counts:\n", df["label"].value_counts())
 
 #  Drop leak-prone / non-generalizable columns
 
-DROP_COLS = [
-    "No.",
-    "Info",
-    "source_file",
-    "Frame Time",
-    "Frame Time (Epoch)",
-]
-df = df.drop(columns=[c for c in DROP_COLS if c in df.columns], errors="ignore")
+df = df.drop(columns=list(EXCLUDED_FEATURES), errors="ignore")
 
 
 # 2) Prepare X/y
