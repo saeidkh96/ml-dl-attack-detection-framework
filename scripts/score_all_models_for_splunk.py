@@ -16,6 +16,8 @@ from sklearn.metrics import accuracy_score, f1_score, precision_score, recall_sc
 
 from config import (
     MERGED_FILE,
+    EXCLUDED_FEATURES,
+    TIME_COLUMNS,
     RESULTS_DIR,
     OUT_PRED,
     OUT_SUMM,
@@ -74,23 +76,16 @@ def make_groups(df: pd.DataFrame) -> pd.Series:
     )
 
 
-def pick_time_column(df_like: pd.DataFrame) -> str | None:
-    for col in ["Frame Time (Epoch)", "_time", "Frame Time"]:
-        if col in df_like.columns:
-            return col
-    return None
-
-
-
 # Load data
 
 df = pd.read_csv(MERGED_FILE, low_memory=False)
 if "label" not in df.columns:
     raise ValueError("Column 'label' not found in dataset")
 
-# keep consistent with training drops 
-DROP_COLS = ["No.", "Info", "source_file", "Frame Time", "Frame Time (Epoch)"]
-df = df.drop(columns=[c for c in DROP_COLS if c in df.columns], errors="ignore")
+# Retain event metadata separately so timestamps never become model features.
+time_col = next((name for name in TIME_COLUMNS if name in df.columns), None)
+event_times = df[time_col] if time_col else None
+df = df.drop(columns=list(EXCLUDED_FEATURES), errors="ignore")
 
 # same label normalization as training
 y_raw = normalize_labels(df["label"])
@@ -138,7 +133,6 @@ print("Train shape:", X_train.shape)
 print("Test  shape:", X_test.shape)
 
 # Time column for Splunk output
-time_col = pick_time_column(X_test)
 if time_col:
     print("Using time column for Splunk output:", time_col)
 else:
@@ -196,8 +190,9 @@ for mp in classic_model_paths:
     if conf is not None:
         base["pred_confidence"] = conf
 
-    if time_col:
-        base["event_time"] = X_test[time_col].values
+    base["sample_id"] = test_idx
+    if event_times is not None:
+        base["event_time"] = event_times.iloc[test_idx].to_numpy()
 
     pred_rows.append(base)
 
@@ -259,8 +254,9 @@ if LSTM_PATH.exists():
         "pred_confidence": conf,
     })
 
-    if time_col:
-        base["event_time"] = X_test[time_col].values
+    base["sample_id"] = test_idx
+    if event_times is not None:
+        base["event_time"] = event_times.iloc[test_idx].to_numpy()
 
     pred_rows.append(base)
 else:
@@ -299,8 +295,9 @@ if CNN_PATH.exists():
         "pred_confidence": conf,
     })
 
-    if time_col:
-        base["event_time"] = X_test[time_col].values
+    base["sample_id"] = test_idx
+    if event_times is not None:
+        base["event_time"] = event_times.iloc[test_idx].to_numpy()
 
     pred_rows.append(base)
 else:
